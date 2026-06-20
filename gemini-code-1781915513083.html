@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iPad Box Office App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body 
+  x-data="boxOfficeApp()" 
+  :class="darkMode ? 'min-h-screen bg-[#070707] text-white' : 'min-h-screen bg-zinc-100 text-zinc-950'"
+  class="transition-colors duration-200"
+>
+
+  <div class="mx-auto flex min-h-screen max-w-[1180px] flex-col gap-2 p-2 md:p-3">
+    
+    <header :class="darkMode ? 'border-amber-400/20 bg-gradient-to-br from-amber-400/15 via-zinc-950/70 to-black shadow-2xl shadow-black/30' : 'border-zinc-200 bg-white shadow-xl shadow-zinc-200/60'" class="flex flex-col gap-2 rounded-[1.35rem] border p-3 md:flex-row md:items-center md:justify-between">
+      <div class="flex items-center gap-3">
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-amber-400 text-black shadow-lg shadow-amber-400/20">
+          <i data-lucide="ticket" class="w-[22px] h-[22px]"></i>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">Cashier Ticket Console</div>
+          <h1 class="text-xl font-black tracking-tight md:text-2xl">iPad Box Office App</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          @click="darkMode = !darkMode"
+          class="flex min-h-[40px] items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 text-sm font-bold text-white hover:bg-white/15"
+        >
+          <template x-if="darkMode">
+            <span class="flex items-center gap-2"><i data-lucide="moon" class="w-[18px] h-[18px]"></i> Dark</span>
+          </template>
+          <template x-if="!darkMode">
+            <span class="flex items-center gap-2"><i data-lucide="sun" class="w-[18px] h-[18px]"></i> Light</span>
+          </template>
+        </button>
+        <div class="flex min-h-[40px] items-center rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 text-sm font-bold text-emerald-300">
+          <span x-text="shiftStarted ? 'Shift Open' : 'Setup Required'"></span>
+        </div>
+      </div>
+    </header>
+
+    <template x-if="!shiftStarted">
+      <section>
+        <div :class="cardClass()" class="rounded-[1.6rem] border p-4 md:p-5">
+          <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div class="flex items-center gap-2 text-amber-300">
+                <i data-lucide="lock" class="w-[18px] h-[18px]"></i>
+                <span class="text-xs font-black uppercase tracking-[0.2em]">Start Shift</span>
+              </div>
+              <h2 class="mt-1 text-2xl font-black">Enter starting cash drawer</h2>
+              <p class="mt-1 text-sm" :class="mutedText()" text-sm>Starting cash is separated from cash collected during the shift.</p>
+            </div>
+            <div class="rounded-2xl border border-amber-400/20 bg-amber-400/10 px-5 py-3 text-right">
+              <div class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">Starting Total</div>
+              <div class="text-3xl font-black text-amber-200" x-text="money(startingDrawerTotal())"></div>
+            </div>
+          </div>
+
+          <div class="grid gap-3 md:grid-cols-3">
+            <label class="flex flex-col gap-1.5 text-sm font-bold">
+              Event / Night
+              <input :class="inputClass()" x-model="eventName" />
+            </label>
+            <label class="flex flex-col gap-1.5 text-sm font-bold">
+              Cashier Name
+              <input :class="inputClass()" x-model="cashierName" />
+            </label>
+            <label class="flex flex-col gap-1.5 text-sm font-bold">
+              Report Email
+              <input :class="inputClass()" x-model="reportEmail" />
+            </label>
+          </div>
+
+          <div class="mt-4 grid grid-cols-3 gap-3 md:grid-cols-6">
+            <template x-for="bill in billValues" :key="bill">
+              <div class="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                <div class="mb-2 flex items-center justify-between">
+                  <div class="text-2xl font-black" x-text="'$' + bill"></div>
+                  <i data-lucide="banknote" class="text-amber-300 w-[21px] h-[21px]"></i>
+                </div>
+                <label class="text-[10px] font-bold uppercase tracking-[0.14em]" :class="mutedText()">Bill Count</label>
+                <input
+                  type="number"
+                  min="0"
+                  :class="inputClass() + ' mt-1.5 w-full text-center text-xl font-black'"
+                  x-model.number="drawerBills[bill]"
+                />
+                <div class="mt-2 text-sm font-bold text-amber-300" x-text="money((drawerBills[bill] || 0) * bill)"></div>
+              </div>
+            </template>
+          </div>
+
+          <button @click="shiftStarted = true" class="mt-4 h-14 w-full rounded-2xl bg-amber-400 text-lg font-black text-black hover:bg-amber-300 transition-transform active:scale-[0.985]">
+            Start Shift
+          </button>
+        </div>
+      </section>
+    </template>
+
+    <template x-if="shiftStarted">
+      <div class="contents">
+        <main class="grid h-[calc(820px-78px)] max-h-[calc(100vh-78px)] min-h-0 grid-cols-[1fr_390px] gap-2 overflow-hidden">
+          
+          <section class="grid min-h-0 grid-rows-[3fr_2fr] gap-2 overflow-hidden">
+            
+            <div :class="cardClass()" class="min-h-0 rounded-[1.35rem] border p-3 flex flex-col gap-2 overflow-hidden">
+              <div class="flex shrink-0 items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 text-amber-300">
+                    <i data-lucide="calculator" class="w-[17px] h-[17px]"></i>
+                    <span class="text-[11px] font-black uppercase tracking-[0.18em]">Current Sale</span>
+                  </div>
+                  <h2 class="mt-0.5 text-2xl font-black">Select Tickets</h2>
+                </div>
+                <button @click="clearCurrentSale()" class="flex items-center h-10 rounded-xl border border-white/10 bg-white/5 px-3 text-white hover:bg-white/10 text-sm font-medium transition-all">
+                  <i data-lucide="rotate-ccw" class="w-[15px] h-[15px] mr-2"></i> Clear
+                </button>
+              </div>
+
+              <div class="grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-2.5">
+                <template x-for="price in ticketPrices" :key="price">
+                  <div 
+                    @click="incrementTicket(price)"
+                    :class="ticketCounts[price] > 0 ? 'border-amber-400 bg-amber-400/15 shadow-lg shadow-amber-500/10' : 'border-white/10 bg-white/[0.04] hover:border-amber-300/60 hover:bg-white/[0.07]'"
+                    class="relative box-border flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-[1.2rem] border p-3 transition-all duration-200 cursor-pointer select-none active:scale-[0.985]"
+                  >
+                    <div class="pointer-events-none flex flex-none items-start justify-between gap-2 overflow-visible">
+                      <div class="min-w-0 flex-none">
+                        <div class="whitespace-nowrap text-[2rem] font-black leading-none tracking-tight md:text-[2.2rem]" x-text="'$' + price"></div>
+                        <div class="mt-1 whitespace-nowrap text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-zinc-400">Ticket</div>
+                      </div>
+                      <div class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/20 text-amber-300 md:flex">
+                        <i data-lucide="ticket" class="w-[15px] h-[15px]"></i>
+                      </div>
+                    </div>
+
+                    <div class="relative z-10 flex h-10 flex-none items-center justify-between rounded-xl border border-white/10 bg-black/40 px-1.5" @click.stop>
+                      <button @click="decrementTicket(price)" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 p-0 text-zinc-100 leading-none hover:bg-white/20 active:scale-95">
+                        <i data-lucide="minus" class="w-[14px] h-[14px]" style="stroke-width: 3px;"></i>
+                      </button>
+                      <div class="m-0 flex flex-1 items-center justify-center p-0 text-center text-2xl font-black leading-none" x-text="ticketCounts[price] || 0"></div>
+                      <button @click="incrementTicket(price)" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400 p-0 text-black leading-none hover:bg-amber-300 active:scale-95">
+                        <i data-lucide="plus" class="w-[14px] h-[14px]" style="stroke-width: 3px;"></i>
+                      </button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div :class="cardClass()" class="min-h-0 rounded-[1.35rem] border p-3 flex flex-col gap-2 overflow-hidden">
+              <div class="flex shrink-0 items-gap-2 text-amber-300">
+                <i data-lucide="wallet-cards" class="w-[17px] h-[17px] mr-2"></i>
+                <span class="text-[11px] font-black uppercase tracking-[0.18em]">Cash Provided</span>
+              </div>
+              <div class="grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-2.5">
+                <template x-for="bill in billValues" :key="bill">
+                  <div 
+                    @click="incrementBill(bill)"
+                    :class="cashReceived[bill] > 0 ? 'border-amber-400 bg-amber-400/15 shadow-lg shadow-amber-500/10' : 'border-white/10 bg-white/[0.04] hover:border-amber-300/60 hover:bg-white/[0.07]'"
+                    class="relative box-border flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-[1.2rem] border p-3 transition-all duration-200 cursor-pointer select-none active:scale-[0.985]"
+                  >
+                    <div class="pointer-events-none flex flex-none items-start justify-between gap-2 overflow-visible">
+                      <div class="min-w-0 flex-none">
+                        <div class="whitespace-nowrap text-[2rem] font-black leading-none tracking-tight md:text-[2.2rem]" x-text="'$' + bill"></div>
+                        <div class="mt-1 whitespace-nowrap text-[10px] font-bold uppercase leading-none tracking-[0.14em] text-zinc-400">Bill</div>
+                      </div>
+                      <div class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/20 text-amber-300 md:flex">
+                        <i data-lucide="banknote" class="w-[15px] h-[15px]"></i>
+                      </div>
+                    </div>
+
+                    <div class="relative z-10 flex h-10 flex-none items-center justify-between rounded-xl border border-white/10 bg-black/40 px-1.5" @click.stop>
+                      <button @click="decrementBill(bill)" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 p-0 text-zinc-100 leading-none hover:bg-white/20 active:scale-95">
+                        <i data-lucide="minus" class="w-[14px] h-[14px]" style="stroke-width: 3px;"></i>
+                      </button>
+                      <div class="m-0 flex flex-1 items-center justify-center p-0 text-center text-2xl font-black leading-none" x-text="cashReceived[bill] || 0"></div>
+                      <button @click="incrementBill(bill)" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400 p-0 text-black leading-none hover:bg-amber-300 active:scale-95">
+                        <i data-lucide="plus" class="w-[14px] h-[14px]" style="stroke-width: 3px;"></i>
+                      </button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </section>
+
+          <aside class="min-h-0 overflow-hidden">
+            <div :class="cardClass()" class="h-full rounded-[1.35rem] border p-3 flex flex-col">
+              <div class="mb-2 flex shrink-0 items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 text-amber-300">
+                    <i data-lucide="receipt-text" class="w-[17px] h-[17px]"></i>
+                    <span class="text-[11px] font-black uppercase tracking-[0.18em]">Transaction Box</span>
+                  </div>
+                  <h2 class="mt-0.5 text-xl font-black">Sale Summary</h2>
+                </div>
+                <div class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-black text-emerald-300" x-text="transactions.length + ' TX'"></div>
+              </div>
+
+              <div class="grid shrink-0 gap-2">
+                <div class="flex min-h-[104px] flex-col justify-center rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.16em]" :class="mutedText()">Ticket Total</div>
+                  <div class="mt-1 text-4xl font-black leading-none" x-text="money(ticketTotal())"></div>
+                </div>
+
+                <div class="flex min-h-[104px] flex-col justify-center rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.16em]" :class="mutedText()">Cash Provided</div>
+                  <div class="mt-1 text-4xl font-black leading-none" x-text="money(cashTotal())"></div>
+                </div>
+
+                <div :class="changeDue() < 0 ? 'border-red-400/30 bg-red-500/10' : 'border-emerald-400/30 bg-emerald-400/10'" class="flex min-h-[104px] flex-col justify-center rounded-2xl border p-4">
+                  <div :class="changeDue() < 0 ? 'text-red-300' : 'text-emerald-300'" class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em]">
+                    <template x-if="changeDue() < 0">
+                      <span class="flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-[15px] h-[15px]"></i> Still Owes</span>
+                    </template>
+                    <template x-if="changeDue() >= 0">
+                      <span class="flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-[15px] h-[15px]"></i> Change Due</span>
+                    </template>
+                  </div>
+                  <div :class="changeDue() < 0 ? 'text-red-200' : 'text-emerald-200'" class="mt-1 text-5xl font-black leading-none" x-text="changeDue() < 0 ? money(Math.abs(changeDue())) : money(changeDue())"></div>
+                </div>
+
+                <button
+                  @click="saveTransaction()"
+                  :disabled="ticketTotal() <= 0 || cashTotal() <= 0 || changeDue() < 0"
+                  class="h-14 w-full rounded-2xl bg-emerald-400 text-base font-black text-black hover:bg-emerald-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-400 transition-all"
+                >
+                  Save Transaction
+                </button>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="rounded-xl bg-white/[0.04] p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-[0.12em]" :class="mutedText()">Starting</div>
+                    <div class="mt-0.5 text-lg font-black" x-text="money(startingDrawerTotal())"></div>
+                  </div>
+                  <div class="rounded-xl bg-white/[0.04] p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-[0.12em]" :class="mutedText()">Sales</div>
+                    <div class="mt-0.5 text-lg font-black" x-text="money(shiftSalesTotal())"></div>
+                  </div>
+                  <div class="rounded-xl bg-white/[0.04] p-2.5">
+                    <div class="text-[9px] font-bold uppercase tracking-[0.12em]" :class="mutedText()">Tickets</div>
+                    <div class="mt-0.5 text-lg font-black" x-text="totalTicketsSold()"></div>
+                  </div>
+                  <div class="rounded-xl bg-amber-400/10 p-2.5 ring-1 ring-amber-400/20">
+                    <div class="text-[9px] font-bold uppercase tracking-[0.12em] text-amber-300">Expected</div>
+                    <div class="mt-0.5 text-lg font-black text-amber-200" x-text="money(expectedBoxTotal())"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-auto flex shrink-0 gap-2 border-t border-white/10 pt-2">
+                <button
+                  @click="deleteSelected()"
+                  :disabled="selectedIds.length === 0"
+                  class="flex items-center justify-center h-11 flex-1 rounded-xl border border-red-400/20 bg-red-500/10 px-3 text-sm text-red-200 hover:bg-red-500/20 disabled:opacity-40 transition-all font-medium"
+                >
+                  <i data-lucide="trash-2" class="w-[15px] h-[15px] mr-2"></i> Delete (<span x-text="selectedIds.length"></span>)
+                </button>
+                <button @click="buildEmailReport()" class="flex items-center justify-center h-11 flex-1 rounded-xl bg-amber-400 px-3 text-sm font-black text-black hover:bg-amber-300 transition-all">
+                  <i data-lucide="mail" class="w-[15px] h-[15px] mr-2"></i> Close Shift
+                </button>
+              </div>
+            </div>
+          </aside>
+        </main>
+
+        <section class="mt-2">
+          <div :class="cardClass()" class="rounded-[1.35rem] border p-3">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 text-amber-300">
+                  <i data-lucide="receipt-text" class="w-[17px] h-[17px]"></i>
+                  <span class="text-[11px] font-black uppercase tracking-[0.18em]">Transaction History</span>
+                </div>
+                <h2 class="mt-0.5 text-xl font-black" x-text="transactions.length + ' Transactions'"></h2>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  @click="deleteSelected()"
+                  :disabled="selectedIds.length === 0"
+                  class="flex items-center h-10 rounded-xl border border-red-400/20 bg-red-500/10 px-3 text-sm text-red-200 hover:bg-red-500/20 disabled:opacity-40 font-medium transition-all"
+                >
+                  <i data-lucide="trash-2" class="w-[15px] h-[15px] mr-2"></i> Delete Selected (<span x-text="selectedIds.length"></span>)
+                </button>
+                <button @click="buildEmailReport()" class="flex items-center h-10 rounded-xl bg-amber-400 px-3 text-sm font-black text-black hover:bg-amber-300 transition-all">
+                  <i data-lucide="mail" class="w-[15px] h-[15px] mr-2"></i> Close & Email Report
+                </button>
+              </div>
+            </div>
+
+            <div class="max-h-[360px] overflow-auto rounded-2xl border border-white/10">
+              <table class="w-full min-w-[850px] border-collapse text-left text-sm">
+                <thead class="sticky top-0 bg-black/80 backdrop-blur-xl">
+                  <tr class="border-b border-white/10 text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                    <th class="p-3 w-16">Select</th>
+                    <th class="p-3">Time</th>
+                    <th class="p-3">Tickets</th>
+                    <th class="p-3">Sale</th>
+                    <th class="p-3">Cash</th>
+                    <th class="p-3">Change</th>
+                    <th class="p-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-if="transactions.length === 0">
+                    <tr>
+                      <td colSpan="7" class="p-6 text-center text-zinc-400">
+                        No transactions yet. Save the first ticket sale to start tracking cash collected.
+                      </td>
+                    </tr>
+                  </template>
+                  <template x-for="tx in transactions" :key="tx.id">
+                    <tr class="border-b border-white/5 hover:bg-white/[0.03]">
+                      <td class="p-3">
+                        <input type="checkbox" :value="tx.id" x-model="selectedIds" class="h-6 w-6 accent-amber-400 cursor-pointer" />
+                      </td>
+                      <td class="p-3 font-bold" x-text="formatDateTime(new Date(tx.time))"></td>
+                      <td class="p-3 text-zinc-300" x-text="describeCounts(tx.ticketCounts) || '—'"></td>
+                      <td class="p-3 font-black text-emerald-300" x-text="money(tx.ticketTotal)"></td>
+                      <td class="p-3" x-text="money(tx.cashTotal)"></td>
+                      <td class="p-3" x-text="money(tx.changeDue)"></td>
+                      <td class="p-3 text-right">
+                        <button @click="deleteOne(tx.id)" class="inline-grid h-11 w-11 place-items-center rounded-xl bg-red-500/10 text-red-200 hover:bg-red-500/20 transition-all">
+                          <i data-lucide="trash-2" class="w-[17px] h-[17px]"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </template>
+  </div>
+
+  <script>
+    function boxOfficeApp() {
+      return {
+        darkMode: true,
+        shiftStarted: false,
+        cashierName: "Cashier 01",
+        eventName: "Nightclub Ticket Sales",
+        reportEmail: "management@example.com",
+        
+        ticketPrices: [10, 15, 20, 25, 30, 35, 40, 45, 50],
+        billValues: [1, 5, 10, 20, 50, 100],
+        
+        drawerBills: { 1: 0, 5: 60, 10: 30, 20: 0, 50: 0, 100: 0 },
+        ticketCounts: {},
+        cashReceived: {},
+        transactions: [],
+        selectedIds: [],
+
+        init() {
+          lucide.createIcons();
+          this.$watch('shiftStarted', () => {
+            this.$nextTick(() => lucide.createIcons());
+          });
+          this.$watch('darkMode', () => {
+            this.$nextTick(() => lucide.createIcons());
+          });
+        },
+
+        cardClass() {
+          return this.darkMode
+            ? "border-white/10 bg-zinc-950/70 text-white shadow-2xl shadow-black/30"
+            : "border-zinc-200 bg-white text-zinc-950 shadow-xl shadow-zinc-200/60";
+        },
+        mutedText() {
+          return this.darkMode ? "text-zinc-400" : "text-zinc-500";
+        },
+        inputClass() {
+          return this.darkMode
+            ? "h-12 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-base text-white outline-none focus:border-amber-400"
+            : "h-12 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-base text-zinc-950 outline-none focus:border-amber-500";
+        },
+
+        money(value) {
+          const number = Number(value || 0);
+          return number.toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+            minimumFractionDigits: 2,
+          });
+        },
+        formatDateTime(date) {
+          return new Intl.DateTimeFormat("en-US", {
+            month: "short",
+            day: "2-digit",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          }).format(date);
+        },
+        totalFromCounts(counts) {
+          return Object.entries(counts).reduce((sum, [value, count]) => {
+            return sum + Number(value) * Number(count || 0);
+          }, 0);
+        },
+        describeCounts(counts, prefix = "$") {
+          return Object.entries(counts)
+            .filter(([, count]) => Number(count) > 0)
+            .map(([value, count]) => `${count} × ${prefix}${value}`)
+            .join(", ");
+        },
+
+        ticketTotal() { return this.totalFromCounts(this.ticketCounts); },
+        cashTotal() { return this.totalFromCounts(this.cashReceived); },
+        changeDue() { return this.cashTotal() - this.ticketTotal(); },
+        startingDrawerTotal() { return this.totalFromCounts(this.drawerBills); },
+        shiftSalesTotal() { return this.transactions.reduce((sum, tx) => sum + tx.ticketTotal, 0); },
+        shiftCashReceivedTotal() { return this.transactions.reduce((sum, tx) => sum + tx.cashTotal, 0); },
+        shiftChangeGivenTotal() { return this.transactions.reduce((sum, tx) => sum + tx.changeDue, 0); },
+        expectedBoxTotal() { return this.startingDrawerTotal() + this.shiftSalesTotal(); },
+        totalTicketsSold() {
+          return this.transactions.reduce((sum, tx) => sum + Object.values(tx.ticketCounts).reduce((a, b) => a + b, 0), 0);
+        },
+
+        incrementTicket(price) {
+          this.ticketCounts[price] = (this.ticketCounts[price] || 0) + 1;
+        },
+        decrementTicket(price) {
+          this.ticketCounts[price] = Math.max((this.ticketCounts[price] || 0) - 1, 0);
+        },
+        incrementBill(value) {
+          this.cashReceived[value] = (this.cashReceived[value] || 0) + 1;
+        },
+        decrementBill(value) {
+          this.cashReceived[value] = Math.max((this.cashReceived[value] || 0) - 1, 0);
+        },
+        clearCurrentSale() {
+          this.ticketCounts = {};
+          this.cashReceived = {};
+        },
+        saveTransaction() {
+          if (this.ticketTotal() <= 0 || this.cashTotal() <= 0 || this.changeDue() < 0) return;
+
+          const newTx = {
+            id: crypto.randomUUID(),
+            time: new Date().toISOString(),
+            ticketCounts: { ...this.ticketCounts },
+            cashReceived: { ...this.cashReceived },
+            ticketTotal: this.ticketTotal(),
+            cashTotal: this.cashTotal(),
+            changeDue: this.changeDue(),
+          };
+
+          this.transactions = [newTx, ...this.transactions];
+          this.clearCurrentSale();
+          
+          this.$nextTick(() => lucide.createIcons());
+        },
+        deleteSelected() {
+          this.transactions = this.transactions.filter((tx) => !this.selectedIds.includes(tx.id));
+          this.selectedIds = [];
+        },
+        deleteOne(id) {
+          this.transactions = this.transactions.filter((tx) => tx.id !== id);
+          this.selectedIds = this.selectedIds.filter((selected) => selected !== id);
+        },
+        buildEmailReport() {
+          const date = this.formatDateTime(new Date());
+          const lines = [
+            `Shift Close Report`,
+            `Event: ${this.eventName}`,
+            `Cashier: ${this.cashierName}`,
+            `Closed: ${date}`,
+            ``,
+            `STARTING CASH DRAWER`,
+            `Starting drawer total: ${this.money(this.startingDrawerTotal())}`,
+            `Starting bill breakdown: ${this.describeCounts(this.drawerBills) || "No starting cash entered"}`,
+            ``,
+            `SHIFT SALES`,
+            `Transactions: ${this.transactions.length}`,
+            `Tickets sold: ${this.totalTicketsSold()}`,
+            `Ticket sales collected: ${this.money(this.shiftSalesTotal())}`,
+            `Cash received before change: ${this.money(this.shiftCashReceivedTotal())}`,
+            `Change given: ${this.money(this.shiftChangeGivenTotal())}`,
+            `Expected cash in box: ${this.money(this.expectedBoxTotal())}`,
+            ``,
+            `TRANSACTION DETAIL`,
+            ...this.transactions
+              .slice()
+              .reverse()
+              .map((tx, index) => {
+                return `${index + 1}. ${this.formatDateTime(new Date(tx.time))} | Tickets: ${this.describeCounts(tx.ticketCounts) || "None"} | Sale: ${this.money(tx.ticketTotal)} | Cash: ${this.money(tx.cashTotal)} | Change: ${this.money(tx.changeDue)}`;
+              }),
+          ];
+
+          const subject = encodeURIComponent(`Shift Close Report - ${this.eventName} - ${date}`);
+          const body = encodeURIComponent(lines.join("\n"));
+          window.location.href = `mailto:${this.reportEmail}?subject=${subject}&body=${body}`;
+        }
+      }
+    }
+  </script>
+</body>
+</html>
